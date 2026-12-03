@@ -1,0 +1,13 @@
+# Compiled program
+organiser
+*.o
+*.out
+
+# Build folders
+build/
+
+# macOS
+.DS_Store
+
+# Editor settings
+.vscode/
