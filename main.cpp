@@ -63,11 +63,23 @@ int main(int argc, char *argv[]) {
 
     fs::path root = argv[1];
     std::vector<fs::path> files;
+    std::error_code dir_ec;
+    fs::directory_iterator folder(root, dir_ec);
 
-    for (const auto &entry : fs::directory_iterator(root)) {
+    if (dir_ec) {
+        std::cerr << "Couldn't open " << root << ": " << dir_ec.message() << "\n";
+        return 1;
+    }
+
+    for (const auto &entry : folder) {
         if (entry.is_regular_file() && !isHidden(entry.path())) {
             files.push_back(entry.path());
         }
+    }
+
+    if (files.empty()) {
+        std::cout << "Nothing to organise.\n";
+        return 0;
     }
 
     if (argc >= 3 && std::string(argv[2]) == "--view-only") {
