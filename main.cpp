@@ -4,6 +4,7 @@
 #include <vector>
 #include <cctype>
 #include <algorithm>
+#include <string>
 
 namespace fs = std::filesystem;
 
@@ -29,6 +30,26 @@ fs::path uniqueDestination(const fs::path &folder, const fs::path &file) {
     return dest;
 }
 
+bool moveFile(const fs::path &from, const fs::path &to, std::error_code &ec) {
+    fs::rename(from, to, ec);
+
+    if (ec == std::errc::cross_device_link) {
+        ec.clear();
+        fs::copy_file(from, to, fs::copy_options::none, ec);
+        if (ec) {
+            return false;
+        }
+        fs::remove(from, ec);
+    }
+
+    return !ec;
+}
+
+bool isHidden(const fs::path &file) {
+    std::string name = file.filename().string();
+    return !name.empty() && name[0] == '.';
+}
+
 int main(int argc, char *argv[]) {
     if (argc < 2) { 
         std::cout << "Usage: organizer <folder>\n";
@@ -44,7 +65,7 @@ int main(int argc, char *argv[]) {
     std::vector<fs::path> files;
 
     for (const auto &entry : fs::directory_iterator(root)) {
-        if (entry.is_regular_file()) {
+        if (entry.is_regular_file() && !isHidden(entry.path())) {
             files.push_back(entry.path());
         }
     }
@@ -64,9 +85,17 @@ int main(int argc, char *argv[]) {
 
         std::error_code ec;
         fs::create_directories(target, ec);
-        fs::rename(file, destination, ec);
+        if (ec) {
+            std::cerr << "Couldn't create " << target << ": " << ec.message() << "\n";
+            continue;
+        }
 
-        std::cout << file.filename() << " -> " << destination << (ec ? " FAILED." : "") << "\n";
+        if (!moveFile(file, destination, ec)) {
+            std::cerr << "Couldn't move " << file.filename() << ": " << ec.message() << "\n";
+            continue;
+        }
+
+        std::cout << file.filename() << " -> " << destination << "\n";
     }
 
     return 0;
